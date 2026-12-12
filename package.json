@@ -1,6 +1,6 @@
 {
   "name": "vaultgate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Multi-tenant API gateway, distributed rate limiter, and immutable audit service",
   "type": "module",
   "private": true,
@@ -8,6 +8,9 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test dist/tests/*.test.js"
+  },
+  "dependencies": {
+    "ioredis": "^5.4.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
