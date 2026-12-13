@@ -1,6 +1,6 @@
 {
   "name": "vaultgate",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Multi-tenant API gateway, distributed rate limiter, and immutable audit service",
   "type": "module",
   "private": true,
@@ -10,10 +10,12 @@
     "test": "npm run build && node --test dist/tests/*.test.js"
   },
   "dependencies": {
-    "ioredis": "^5.4.2"
+    "ioredis": "^5.4.2",
+    "pg": "^8.13.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
     "typescript": "^5.7.2"
   },
   "engines": {

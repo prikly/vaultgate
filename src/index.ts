@@ -5,3 +5,6 @@ export * from "./rate-limiter.js";
 export * from "./redis-rate-limiter.js";
 export * from "./circuit-breaker.js";
 export * from "./gateway.js";
+export * from "./audit.js";
+export * from "./store.js";
+export * from "./admin-server.js";
