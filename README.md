@@ -1,38 +1,39 @@
 # VaultGate
 
-**Multi-tenant API gateway, distributed rate limiter, and tamper-evident audit service** built with TypeScript, Redis, and PostgreSQL.
+**Multi-tenant API gateway, distributed rate limiter, and tamper-evident audit service** built with TypeScript, Redis, PostgreSQL, and React.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
+  UI["React Security Console (web/)"] --> Admin["Admin & Telemetry API (/admin/*, /metrics)"]
   Caller["Client Request (API Key / Webhook)"] --> Auth["Postgres Prefix Lookup + Constant-Time SHA-256"]
   Auth --> RBAC["Wildcard RBAC Scope Check"]
   RBAC --> Limit["Redis Lua Token-Bucket Limiter"]
   Limit --> Breaker["Upstream Circuit Breaker"]
   Breaker --> Proxy["Upstream Service (+ X-VaultGate-Tenant)"]
   Limit --> Audit["Append-Only Hash-Chained Audit Log (PostgreSQL)"]
-  Admin["Admin & Telemetry API"] --> Store["Tenant/Key Rotation + Audit Verify + /metrics"]
 ```
 
-## Implemented (Milestones 1–3)
+## Implemented (Milestones 1–4)
 
 - **API Key & Webhook Security (`src/api-keys.ts`, `src/webhook.ts`):** Prefix-routed `vg_live_*` keys with constant-time SHA-256 verification and replay-protected HMAC-SHA256 webhook signatures.
-- **RBAC Scope Evaluator (`src/rbac.ts`):** Granular `action:resource` permissions with wildcard support.
-- **Atomic Redis Lua Rate Limiter (`src/redis-rate-limiter.ts`):** Distributed token-bucket script emitting `X-RateLimit-*` and `Retry-After` headers.
-- **Reverse Proxy & Circuit Breaker (`src/gateway.ts`, `src/circuit-breaker.ts`):** Authenticates requests, injects `X-VaultGate-Tenant`, trips open on upstream failures, and records metrics/audit logs.
-- **PostgreSQL Tenant Store & Hash-Chained Audit Log (`src/store.ts`, `src/audit.ts`, `src/admin-server.ts`):** Tenant/key issuance, atomic key rotation/revocation, SHA-256 hash-chained `audit_logs` with tamper verification (`/audit/verify`), and `/metrics`.
-- **Automated Verification:** Unit + live Redis + live PostgreSQL 16 integration tests in GitHub Actions CI.
+- **RBAC & Redis Lua Rate Limiter (`src/rbac.ts`, `src/redis-rate-limiter.ts`):** Wildcard `action:resource` scope matching and atomic token-bucket rate limiting (`X-RateLimit-*`).
+- **Reverse Proxy & Circuit Breaker (`src/gateway.ts`, `src/circuit-breaker.ts`):** Authenticated tenant forwarding and upstream failure isolation.
+- **Postgres Tenant Store & Hash-Chained Audit Log (`src/store.ts`, `src/audit.ts`, `src/admin-server.ts`):** Tenant CRUD, key issuance/rotation/revocation, SHA-256 hash-chain tamper verification, and `/metrics`.
+- **Security & Telemetry Console (`web/`):** React + TypeScript + Vite console for managing tenants, rotating/revoking API keys, inspecting metrics, and verifying audit chain integrity.
+- **Automated Verification:** Core + live Redis + live PostgreSQL 16 integration tests and React/Vite build verification in GitHub Actions CI.
 
-## Upcoming Milestones
+## Upcoming Milestone (M5)
 
-- **M4:** Admin & telemetry console (`web/`)
-- **M5:** Burst load testing & Docker Compose deployment
+- Burst load testing script & Docker Compose deployment stack.
 
 ## Local Development
 
 ```bash
 npm install
+npm --prefix web install
 npm run typecheck
+npm run web:build
 npm test   # requires local Redis & PostgreSQL
 ```

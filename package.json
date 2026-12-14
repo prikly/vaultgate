@@ -1,12 +1,13 @@
 {
   "name": "vaultgate",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Multi-tenant API gateway, distributed rate limiter, and immutable audit service",
   "type": "module",
   "private": true,
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm --prefix web run typecheck",
     "build": "tsc -p tsconfig.json",
+    "web:build": "npm --prefix web run build",
     "test": "npm run build && node --test dist/tests/*.test.js"
   },
   "dependencies": {

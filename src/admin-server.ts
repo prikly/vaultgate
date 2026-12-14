@@ -50,7 +50,12 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, { "Content-Type": "application/json" });
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  });
   res.end(JSON.stringify(payload));
 }
 
@@ -68,9 +73,32 @@ export function createAdminHandler(deps: {
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
 
+    if (method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+      });
+      res.end();
+      return;
+    }
+
     try {
       if (method === "GET" && path === "/metrics") {
         sendJson(res, 200, deps.metrics.snapshot());
+        return;
+      }
+
+      if (method === "GET" && path === "/admin/tenants") {
+        const tenants = await deps.store.listTenants();
+        sendJson(res, 200, { count: tenants.length, tenants });
+        return;
+      }
+
+      const listKeysMatch = /^\/admin\/tenants\/([^/]+)\/keys$/.exec(path);
+      if (method === "GET" && listKeysMatch) {
+        const keys = await deps.store.listKeysForTenant(decodeURIComponent(listKeysMatch[1]));
+        sendJson(res, 200, { count: keys.length, keys });
         return;
       }
 

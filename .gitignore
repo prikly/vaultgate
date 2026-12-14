@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+web/node_modules/
+web/dist/
 .env
 .env.local
 .DS_Store

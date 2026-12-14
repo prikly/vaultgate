@@ -20,11 +20,71 @@ export interface IssuedTenantKey {
   expiresAt: Date | null;
 }
 
+export interface TenantKeySummary {
+  id: string;
+  tenantId: string;
+  prefix: string;
+  scopes: string[];
+  revokedAt: Date | null;
+  expiresAt: Date | null;
+  createdAt: Date;
+}
+
 /**
  * PostgreSQL-backed store for multi-tenant configurations and API key lifecycles.
  */
 export class PostgresTenantStore {
   constructor(private readonly pool: Pool) {}
+
+  async listTenants(): Promise<TenantRecord[]> {
+    const res = await this.pool.query<{
+      id: string;
+      slug: string;
+      name: string;
+      rate_limit_capacity: number;
+      rate_limit_refill_per_sec: string;
+      created_at: Date;
+    }>(
+      `SELECT id, slug, name, rate_limit_capacity, rate_limit_refill_per_sec, created_at
+       FROM tenants
+       ORDER BY created_at DESC`
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      rateLimitCapacity: Number(row.rate_limit_capacity),
+      rateLimitRefillPerSec: Number(row.rate_limit_refill_per_sec),
+      createdAt: new Date(row.created_at),
+    }));
+  }
+
+  async listKeysForTenant(tenantId: string): Promise<TenantKeySummary[]> {
+    const res = await this.pool.query<{
+      id: string;
+      tenant_id: string;
+      key_prefix: string;
+      scopes: string[];
+      revoked_at: Date | null;
+      expires_at: Date | null;
+      created_at: Date;
+    }>(
+      `SELECT id, tenant_id, key_prefix, scopes, revoked_at, expires_at, created_at
+       FROM api_keys
+       WHERE tenant_id = $1
+       ORDER BY created_at DESC`,
+      [tenantId]
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      tenantId: row.tenant_id,
+      prefix: row.key_prefix.trim(),
+      scopes: row.scopes,
+      revokedAt: row.revoked_at ? new Date(row.revoked_at) : null,
+      expiresAt: row.expires_at ? new Date(row.expires_at) : null,
+      createdAt: new Date(row.created_at),
+    }));
+  }
 
   async createTenant(input: {
     slug: string;

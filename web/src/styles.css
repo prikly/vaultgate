@@ -1,0 +1,69 @@
+:root {
+  --bg: #080a0f;
+  --panel: #101521;
+  --border: #1f2937;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --indigo: #818cf8;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --red: #f87171;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.shell { max-width: 1140px; margin: 0 auto; padding: 28px 20px 60px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.top h1 { font-size: 1.5rem; }
+.top p { color: var(--muted); font-size: 0.88rem; }
+
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+.card h2 { font-size: 0.96rem; margin-bottom: 12px; }
+.kpi { font-family: ui-monospace, Menlo, monospace; font-size: 1.9rem; font-weight: 600; }
+.muted { color: var(--muted); font-size: 0.84rem; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; }
+
+input, select {
+  width: 100%;
+  background: #0a0e17;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.82rem;
+}
+
+.row-form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+button { background: var(--indigo); color: #090c1a; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+button.ghost { background: #1f2937; color: var(--text); }
+button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+
+.list { display: grid; gap: 8px; max-height: 290px; overflow-y: auto; }
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #0a0e17;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+
+.badge { font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; }
+.badge.ok { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+.badge.err { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+
+@media (max-width: 860px) { .kpis, .grid-2 { grid-template-columns: 1fr; } }
