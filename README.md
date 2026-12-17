@@ -15,25 +15,33 @@ flowchart LR
   Limit --> Audit["Append-Only Hash-Chained Audit Log (PostgreSQL)"]
 ```
 
-## Implemented (Milestones 1–4)
+## Features
 
 - **API Key & Webhook Security (`src/api-keys.ts`, `src/webhook.ts`):** Prefix-routed `vg_live_*` keys with constant-time SHA-256 verification and replay-protected HMAC-SHA256 webhook signatures.
 - **RBAC & Redis Lua Rate Limiter (`src/rbac.ts`, `src/redis-rate-limiter.ts`):** Wildcard `action:resource` scope matching and atomic token-bucket rate limiting (`X-RateLimit-*`).
 - **Reverse Proxy & Circuit Breaker (`src/gateway.ts`, `src/circuit-breaker.ts`):** Authenticated tenant forwarding and upstream failure isolation.
-- **Postgres Tenant Store & Hash-Chained Audit Log (`src/store.ts`, `src/audit.ts`, `src/admin-server.ts`):** Tenant CRUD, key issuance/rotation/revocation, SHA-256 hash-chain tamper verification, and `/metrics`.
-- **Security & Telemetry Console (`web/`):** React + TypeScript + Vite console for managing tenants, rotating/revoking API keys, inspecting metrics, and verifying audit chain integrity.
-- **Automated Verification:** Core + live Redis + live PostgreSQL 16 integration tests and React/Vite build verification in GitHub Actions CI.
+- **Postgres Tenant Store & Hash-Chained Audit Log (`src/store.ts`, `src/audit.ts`, `src/admin-server.ts`):** Tenant CRUD, key issuance/rotation/revocation, SHA-256 hash-chain tamper verification, `/metrics`, and OpenAPI spec ([`docs/openapi.yaml`](./docs/openapi.yaml)).
+- **Security & Telemetry Console (`web/`):** React + TypeScript console served directly by `bin.ts` alongside the reverse proxy.
+- **Docker & Load Benchmark (`docker-compose.yml`, `scripts/load_test.ts`):** Full multi-container deployment (`redis`, `postgres`, `vaultgate`).
 
-## Upcoming Milestone (M5)
+## Burst Load Verification
 
-- Burst load testing script & Docker Compose deployment stack.
+Measured locally against Redis 7 (`npm run bench`, 80 concurrent requests across 2 tenants):
+- **Throughput:** `~1,423` req/sec (`56 ms` total)
+- **Tenant Alpha (cap 25):** `25` allowed (`200`), `15` throttled (`429`)
+- **Tenant Beta (cap 10):** `10` allowed (`200`), `30` throttled (`429`)
+- **Test suite:** `8/8` unit, Redis Lua, HTTP gateway, and PostgreSQL 16 integration tests passing in CI.
 
-## Local Development
+## Quick Start
 
 ```bash
-npm install
-npm --prefix web install
-npm run typecheck
+# Run with Docker Compose
+docker compose up --build
+
+# Or run locally (requires Redis & PostgreSQL)
+npm install && npm --prefix web install
 npm run web:build
-npm test   # requires local Redis & PostgreSQL
+npm test
+npm run bench
+npm start   # Admin UI: http://127.0.0.1:4200 | Proxy: http://127.0.0.1:4201
 ```

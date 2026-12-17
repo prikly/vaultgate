@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: VaultGate Admin & Telemetry API
+  version: 1.0.0
+  description: Multi-tenant API key management, distributed rate limiting, and SHA-256 hash-chained audit trail.
+paths:
+  /metrics:
+    get:
+      summary: Gateway latency and status code metrics
+      responses:
+        "200":
+          description: Latency percentiles and status breakdown
+  /admin/tenants:
+    get:
+      summary: List configured tenants
+      responses:
+        "200":
+          description: Tenant list
+    post:
+      summary: Create a tenant with rate-limit policy
+      responses:
+        "201":
+          description: Tenant created
+  /admin/tenants/{tenantId}/keys:
+    get:
+      summary: List API keys for a tenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: API key summaries
+    post:
+      summary: Issue a new scoped API key
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Plaintext key returned once
+  /admin/keys/{keyId}/rotate:
+    post:
+      summary: Atomically revoke old key and issue replacement
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rotated key issued
+  /admin/keys/{keyId}/revoke:
+    post:
+      summary: Revoke an active API key
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Key revoked
+  /admin/tenants/{tenantId}/audit:
+    get:
+      summary: List recent audit log entries
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Audit entries
+  /admin/tenants/{tenantId}/audit/verify:
+    get:
+      summary: Verify SHA-256 hash-chain integrity for a tenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Audit chain intact
+        "409":
+          description: Tampering detected

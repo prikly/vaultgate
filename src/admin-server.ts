@@ -1,7 +1,28 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { extname, join, resolve } from "node:path";
 import type { PostgresAuditLog } from "./audit.js";
 import type { AuditEvent } from "./gateway.js";
 import type { PostgresTenantStore } from "./store.js";
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+};
+
+function tryServeStatic(res: ServerResponse, staticDir: string | undefined, pathname: string): boolean {
+  if (!staticDir || !existsSync(staticDir)) return false;
+  const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const root = resolve(staticDir);
+  const target = resolve(join(root, rel));
+  if (!target.startsWith(root) || !existsSync(target)) return false;
+  res.writeHead(200, { "Content-Type": MIME_TYPES[extname(target)] ?? "application/octet-stream" });
+  res.end(readFileSync(target));
+  return true;
+}
 
 export class MetricsCollector {
   private total = 0;
@@ -67,6 +88,7 @@ export function createAdminHandler(deps: {
   store: PostgresTenantStore;
   auditLog: PostgresAuditLog;
   metrics: MetricsCollector;
+  staticDir?: string;
 }) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = req.method ?? "GET";
@@ -159,6 +181,10 @@ export function createAdminHandler(deps: {
       if (method === "GET" && auditListMatch) {
         const entries = await deps.auditLog.listForTenant(decodeURIComponent(auditListMatch[1]));
         sendJson(res, 200, { count: entries.length, entries });
+        return;
+      }
+
+      if (method === "GET" && tryServeStatic(res, deps.staticDir, path)) {
         return;
       }
 
