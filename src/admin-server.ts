@@ -111,6 +111,28 @@ export function createAdminHandler(deps: {
         return;
       }
 
+      if (method === "GET" && path === "/metrics/prometheus") {
+        const snap = deps.metrics.snapshot();
+        const lines = [
+          "# HELP vaultgate_requests_total Total proxied requests",
+          "# TYPE vaultgate_requests_total counter",
+          `vaultgate_requests_total ${snap.totalRequests}`,
+          "# HELP vaultgate_latency_avg_ms Average gateway latency in ms",
+          "# TYPE vaultgate_latency_avg_ms gauge",
+          `vaultgate_latency_avg_ms ${snap.avgLatencyMs}`,
+          "# HELP vaultgate_latency_p95_ms 95th percentile gateway latency in ms",
+          "# TYPE vaultgate_latency_p95_ms gauge",
+          `vaultgate_latency_p95_ms ${snap.p95LatencyMs}`,
+          ...Object.entries(snap.statusCounts).map(
+            ([code, cnt]) => `vaultgate_responses_total{status="${code}"} ${cnt}`
+          ),
+          "",
+        ];
+        res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+        res.end(lines.join("\n"));
+        return;
+      }
+
       if (method === "GET" && path === "/admin/tenants") {
         const tenants = await deps.store.listTenants();
         sendJson(res, 200, { count: tenants.length, tenants });

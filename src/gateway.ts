@@ -30,8 +30,27 @@ export interface GatewayOptions {
   rateLimiter: RateLimiter;
   resolveKeyByPrefix: (prefix: string) => Promise<TenantKeyRecord | null>;
   resolveRequiredScope?: (method: string, path: string) => string;
+  routeRateLimits?: Record<string, TokenBucketPolicy>;
   circuitBreaker?: CircuitBreaker;
   onAudit?: (event: AuditEvent) => Promise<void> | void;
+}
+
+function resolveEffectivePolicy(
+  method: string,
+  path: string,
+  defaultPolicy: TokenBucketPolicy,
+  overrides?: Record<string, TokenBucketPolicy>
+): { policy: TokenBucketPolicy; bucketSuffix: string } {
+  if (!overrides) return { policy: defaultPolicy, bucketSuffix: "" };
+  const routeKey = `${method.toUpperCase()} ${path.split("?")[0]}`;
+  if (overrides[routeKey]) {
+    return { policy: overrides[routeKey], bucketSuffix: `:${routeKey}` };
+  }
+  const pathOnly = path.split("?")[0];
+  if (overrides[pathOnly]) {
+    return { policy: overrides[pathOnly], bucketSuffix: `:${pathOnly}` };
+  }
+  return { policy: defaultPolicy, bucketSuffix: "" };
 }
 
 function extractBearerOrApiKey(req: IncomingMessage): string | null {
@@ -119,11 +138,17 @@ export function createGatewayHandler(options: GatewayOptions) {
       return;
     }
 
-    const decision = await options.rateLimiter.consume(
-      `tenant:${record.tenantId}`,
-      record.rateLimit
+    const { policy: effectiveLimit, bucketSuffix } = resolveEffectivePolicy(
+      method,
+      path,
+      record.rateLimit,
+      options.routeRateLimits
     );
-    const rlHeaders = buildRateLimitHeaders(record.rateLimit, decision);
+    const decision = await options.rateLimiter.consume(
+      `tenant:${record.tenantId}${bucketSuffix}`,
+      effectiveLimit
+    );
+    const rlHeaders = buildRateLimitHeaders(effectiveLimit, decision);
 
     if (!decision.allowed) {
       await options.onAudit?.({

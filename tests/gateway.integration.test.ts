@@ -10,6 +10,7 @@ import {
   CircuitOpenError,
   createGatewayHandler,
   issueApiKey,
+  RedisSlidingWindowLimiter,
   RedisTokenBucketLimiter,
   type TenantKeyRecord,
 } from "../src/index.js";
@@ -40,6 +41,66 @@ describe("VaultGate Redis Lua limiter, circuit breaker & gateway", () => {
     const blockedCount = decisions.filter((d) => !d.allowed).length;
     assert.equal(allowedCount, 3);
     assert.equal(blockedCount, 3);
+  });
+
+  it("enforces atomic sliding-window limits and per-route quota overrides", async () => {
+    const swLimiter = new RedisSlidingWindowLimiter({ redis, keyPrefix: `${prefix}:sw` });
+    const decisions = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        swLimiter.consume("sw-key", { capacity: 2, refillPerSecond: 1 }, 1, 200_000)
+      )
+    );
+    assert.equal(decisions.filter((d) => d.allowed).length, 2);
+    assert.equal(decisions.filter((d) => !d.allowed).length, 2);
+
+    const upstream = createServer((_, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end('{"ok":true}');
+    });
+    await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", r));
+    const upPort = (upstream.address() as AddressInfo).port;
+
+    const issued = issueApiKey("live");
+    const rec: TenantKeyRecord = {
+      tenantId: randomUUID(),
+      tenantSlug: "route-test",
+      prefix: issued.prefix,
+      keyHash: issued.keyHash,
+      scopes: ["write:*", "read:*"],
+      rateLimit: { capacity: 50, refillPerSecond: 10 },
+    };
+
+    const gw = createServer(
+      createGatewayHandler({
+        upstreamBaseUrl: `http://127.0.0.1:${upPort}`,
+        rateLimiter: swLimiter,
+        resolveKeyByPrefix: async (p) => (p === rec.prefix ? rec : null),
+        routeRateLimits: {
+          "POST /inference": { capacity: 1, refillPerSecond: 0.1 },
+        },
+      })
+    );
+    await new Promise<void>((r) => gw.listen(0, "127.0.0.1", r));
+    const gwPort = (gw.address() as AddressInfo).port;
+
+    try {
+      const r1 = await fetch(`http://127.0.0.1:${gwPort}/inference`, {
+        method: "POST",
+        headers: { "x-api-key": issued.plaintextKey },
+        body: "{}",
+      });
+      const r2 = await fetch(`http://127.0.0.1:${gwPort}/inference`, {
+        method: "POST",
+        headers: { "x-api-key": issued.plaintextKey },
+        body: "{}",
+      });
+      assert.equal(r1.status, 200);
+      assert.equal(r1.headers.get("x-ratelimit-limit"), "1");
+      assert.equal(r2.status, 429);
+    } finally {
+      gw.close();
+      upstream.close();
+    }
   });
 
   it("opens circuit breaker after threshold and recovers in half-open state", async () => {

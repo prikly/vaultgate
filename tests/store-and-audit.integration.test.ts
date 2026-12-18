@@ -138,6 +138,12 @@ describe("VaultGate PostgreSQL tenant store, audit hash-chain & admin API", () =
       const mBody = (await mRes.json()) as { totalRequests: number; p95LatencyMs: number };
       assert.equal(mBody.totalRequests, 1);
       assert.equal(mBody.p95LatencyMs, 14);
+
+      const promRes = await fetch(`${baseUrl}/metrics/prometheus`);
+      assert.equal(promRes.status, 200);
+      const promText = await promRes.text();
+      assert.ok(promText.includes("vaultgate_requests_total 1"));
+      assert.ok(promText.includes('vaultgate_responses_total{status="200"} 1'));
     } finally {
       server.close();
     }

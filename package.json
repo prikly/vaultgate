@@ -1,6 +1,6 @@
 {
   "name": "vaultgate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Multi-tenant API gateway, distributed rate limiter, and immutable audit service",
   "type": "module",
   "private": true,
